@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flood Risk Lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@85,500;85,700;85,800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#check">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 20c3 0 3-2 6-2s3 2 6 2 3-2 6-2 3 2 6 2" /><path d="M3 26c3 0 3-2 6-2s3 2 6 2 3-2 6-2 3 2 6 2" /><path d="M16 4v10M12 8l4-4 4 4" /></svg>
+    <span>Flood Risk Lookup</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#check" data-tab="check">Check a place</a>
+    <a href="#map" data-tab="map">Map</a>
+    <a href="#find" data-tab="find">Find properties</a>
+    <a href="#overview" data-tab="overview">County overview</a>
+    <a href="#questions" data-tab="questions">Ask the data</a>
+    <a href="#about" data-tab="about">About the data</a>
+  </nav>
+</header>
+
+<main>
+  <!--  CHECK AN ADDRESS  -->
+  <section class="view split" id="view-check" data-view="check">
+    <div class="panel">
+      <h1 class="hero">Is this place at risk of flooding?</h1>
+      <p class="lede">Type a street name, a city, a ZIP code, or one full address. You will see how many properties there are in a flood zone, what it means, and how it compares with the rest of the county.</p>
+      <div class="search" role="combobox" aria-expanded="false" aria-owns="suggest" aria-haspopup="listbox">
+        <label class="sr" for="q">Street, city, ZIP code or address</label>
+        <input id="q" type="search" autocomplete="off" placeholder="For example: Main St, Bellaire, 77005 or 1200 Main St" aria-autocomplete="list" aria-controls="suggest">
+        <ul id="suggest" role="listbox" hidden></ul>
+      </div>
+      <div id="examples" class="examples"></div>
+      <div id="result"></div>
+    </div>
+    <div class="mapwrap"><div id="map-check" class="map"></div></div>
+  </section>
+
+  <!--  MAP  -->
+  <section class="view split" id="view-map" data-view="map" hidden>
+    <div class="panel">
+      <h1>Flood risk by neighborhood</h1>
+      <p class="lede">Each Census tract is shaded by the share of its properties in FEMA's high-risk flood area. Zoom in to see the flood zones themselves and individual properties.</p>
+      <label class="field">County <select id="map-county"></select></label>
+      <label class="field">Shade tracts by
+        <select id="map-measure">
+          <option value="pct">Share of properties in the high-risk area</option>
+          <option value="value_at_risk">Property value in the high-risk area</option>
+        </select>
+      </label>
+      <fieldset class="checks">
+        <legend>Show</legend>
+        <label><input type="checkbox" id="lyr-zones" checked> FEMA flood zones (zoom in)</label>
+        <label><input type="checkbox" id="lyr-points" checked> Properties (zoom in further)</label>
+      </fieldset>
+      <div id="map-legend" class="legend"></div>
+      <div id="tract-info" class="tractinfo"><p class="muted">Select a tract on the map to see its numbers.</p></div>
+    </div>
+    <div class="mapwrap"><div id="map-main" class="map"></div><div id="map-status" class="mapstatus" hidden></div></div>
+  </section>
+
+  <!--  FIND PROPERTIES  -->
+  <section class="view page" id="view-find" data-view="find" hidden>
+    <h1>Find properties</h1>
+    <p class="lede">Choose what you are looking for. Every filter is optional.</p>
+    <form id="find-form" class="filters">
+      <input type="hidden" name="place">
+      <div id="f-place" class="placechip" hidden></div>
+      <label class="field">County <select name="county" id="f-county"></select></label>
+      <label class="field">ZIP code <select name="zip" id="f-zip"><option value="">Any</option></select></label>
+      <fieldset class="field risks"><legend>Risk level</legend>
+        <label><input type="checkbox" name="risk" value="High"> High</label>
+        <label><input type="checkbox" name="risk" value="Moderate"> Moderate</label>
+        <label><input type="checkbox" name="risk" value="Low"> Low</label>
+      </fieldset>
+      <label class="field">FEMA flood zone <select name="zone" id="f-zone"><option value="">Any</option></select></label>
+      <label class="field">Property type <select name="land_use" id="f-landuse"><option value="">Any</option></select></label>
+      <label class="field">Value from ($) <input name="min_value" type="number" min="0" step="1000" placeholder="No minimum"></label>
+      <label class="field">Value up to ($) <input name="max_value" type="number" min="0" step="1000" placeholder="No maximum"></label>
+      <label class="field">At least (acres) <input name="min_acres" type="number" min="0" step="0.1" placeholder="Any size"></label>
+      <label class="field">Census tract (GEOID) <input name="tract" inputmode="numeric" placeholder="Any tract"></label>
+      <label class="check"><input type="checkbox" name="floodway" value="1"> Only properties in a floodway</label>
+      <label class="field">Sort by
+        <select name="sort"><option value="risk">Highest risk first</option><option value="value">Highest value first</option>
+        <option value="value_asc">Lowest value first</option><option value="acres">Largest first</option><option value="address">Address A to Z</option></select>
+      </label>
+      <div class="actions"><button type="submit" class="primary">Show properties</button><button type="reset" class="ghost">Clear filters</button></div>
+    </form>
+    <div id="find-summary" class="summary" aria-live="polite"></div>
+    <div id="find-results"></div>
+  </section>
+
+  <!--  COUNTY OVERVIEW  -->
+  <section class="view page" id="view-overview" data-view="overview" hidden>
+    <div class="titlebar"><h1>County overview</h1><label class="field inline">County <select id="ov-county"></select></label></div>
+    <div id="overview"></div>
+  </section>
+
+  <!--  DATABASE QUESTIONS  -->
+  <section class="view page" id="view-questions" data-view="questions" hidden>
+    <h1>Ask the data</h1>
+    <p class="lede">Pick one of the 22 questions from our project. The answer comes straight from the full database. Some questions let you type your own values, such as a ZIP code or a price. Q21 and Q22 show how the place and parcel_terrain tables are used.</p>
+    <label class="field wide">Question <select id="qs-select"></select></label>
+    <form id="qs-form" class="qsform"></form>
+    <details class="sql"><summary>Show the SQL</summary><pre id="qs-sql"></pre></details>
+    <div id="qs-result"></div>
+  </section>
+
+  <!--  ABOUT  -->
+  <section class="view page prose" id="view-about" data-view="about" hidden>
+    <h1>About the data</h1>
+    <p>This website reads one relational database (SQLite) built from public data. It covers <span id="about-counties">the counties loaded</span>. Database built <span id="about-built">—</span>.</p>
+    <h2>Where the data comes from</h2>
+    <table class="plain sources">
+      <thead><tr><th>Data set</th><th>Source</th><th>Fills these tables</th></tr></thead>
+      <tbody>
+        <tr><td>Flood hazard areas (zones)</td><td>FEMA National Flood Hazard Layer</td><td>flood_area, flood_zone_type, flood_map</td></tr>
+        <tr><td>Base flood elevation lines</td><td>FEMA National Flood Hazard Layer</td><td>bfe_line</td></tr>
+        <tr><td>Rivers and streams</td><td>FEMA National Flood Hazard Layer</td><td>parcel (distance to water)</td></tr>
+        <tr><td>Harris parcels and property accounts</td><td>Harris Central Appraisal District</td><td>parcel, parcel_value, land_use</td></tr>
+        <tr><td>Ashe parcels with values</td><td>NC OneMap</td><td>parcel, parcel_value, land_use</td></tr>
+        <tr><td>Oahu parcels</td><td>Hawaii Statewide GIS Program</td><td>parcel</td></tr>
+        <tr><td>Oahu assessment values</td><td>City and County of Honolulu</td><td>parcel_value</td></tr>
+        <tr><td>Census tracts</td><td>U.S. Census Bureau</td><td>state, county, census_tract</td></tr>
+        <tr><td>ZIP code areas</td><td>U.S. Census Bureau</td><td>parcel (ZIP codes)</td></tr>
+        <tr><td>Place names</td><td>USGS Geographic Names</td><td>place</td></tr>
+        <tr><td>Elevation</td><td>USGS 3D Elevation Program</td><td>parcel_terrain</td></tr>
+        <tr><td>Computed by our code</td><td>Parcels laid over flood areas</td><td>parcel_flood, parcel_risk</td></tr>
+      </tbody>
+    </table>
+    <h2>How the tables fit together</h2>
+    <p>The database has 14 tables. The main path is state, county, census tract and property (parcel). <code>parcel_flood</code> links properties and FEMA flood areas, because one property can touch many flood areas and one flood area covers many properties.</p>
+    <figure class="erfig">
+      <div class="erwrap">
+<svg class="er" viewBox="0 0 1140 534" role="img" aria-labelledby="er-title er-desc">
+<title id="er-title">ER diagram of the flood risk database</title>
+<desc id="er-desc">14 tables in three groups. Location: state, county, census_tract, place. Flood map: flood_map, flood_zone_type, flood_area, bfe_line. Property: parcel, parcel_value, land_use, parcel_risk, parcel_terrain, parcel_flood. A state has many counties; a county has many census tracts, places, flood maps and parcels. A census tract has many parcels. A flood map has many flood areas and base flood elevation lines. Each flood area has one zone type. parcel_flood links parcels and flood areas (many to many). Each parcel has values by tax year, one risk row and one terrain row. Each parcel value has one land use.</desc>
+<rect class="er-group er-g-loc" x="6" y="6" width="430" height="250" rx="10"/>
+<text class="er-gname" x="426" y="24" text-anchor="end">Location</text>
+<rect class="er-group er-g-flood" x="6" y="272" width="430" height="254" rx="10"/>
+<text class="er-gname" x="426" y="290" text-anchor="end">Flood map</text>
+<rect class="er-group er-g-prop" x="452" y="6" width="680" height="520" rx="10"/>
+<text class="er-gname" x="1122" y="24" text-anchor="end">Property</text>
+<path class="er-line" d="M106,86 V164"/>
+<path class="er-line" d="M196,189 H221 V69 H246"/>
+<path class="er-line" d="M196,214 H246"/>
+<path class="er-line" d="M106,234 V294"/>
+<path class="er-line" d="M156,234 V256 H476"/>
+<path class="er-line" d="M426,69 H476"/>
+<path class="er-line" d="M196,324 H246"/>
+<path class="er-line" d="M196,349 H221 V449 H246"/>
+<path class="er-line" d="M196,469 H246"/>
+<path class="er-line" d="M426,474 H476"/>
+<path class="er-line" d="M566,274 V424"/>
+<path class="er-line" d="M426,319 H526 V274"/>
+<path class="er-line" d="M656,69 H706"/>
+<path class="er-line" d="M656,189 H706"/>
+<path class="er-line" d="M656,259 H681 V319 H706"/>
+<path class="er-line" d="M886,69 H936"/>
+<g class="er-box"><rect x="16" y="34" width="180" height="52" rx="6"/><path class="er-head" d="M22,34 H190 A6,6 0 0 1 196,40 V60 H16 V40 A6,6 0 0 1 22,34 Z"/><text class="er-name" x="26" y="52">state</text>
+<text class="er-key" x="26" y="75"><tspan class="er-k">PK</tspan> state_fips</text>
+</g>
+<g class="er-box"><rect x="16" y="164" width="180" height="70" rx="6"/><path class="er-head" d="M22,164 H190 A6,6 0 0 1 196,170 V190 H16 V170 A6,6 0 0 1 22,164 Z"/><text class="er-name" x="26" y="182">county</text>
+<text class="er-key" x="26" y="205"><tspan class="er-k">PK</tspan> county_fips</text>
+<text class="er-key" x="26" y="223"><tspan class="er-k">FK</tspan> state_fips</text>
+</g>
+<g class="er-box"><rect x="246" y="34" width="180" height="70" rx="6"/><path class="er-head" d="M252,34 H420 A6,6 0 0 1 426,40 V60 H246 V40 A6,6 0 0 1 252,34 Z"/><text class="er-name" x="256" y="52">census_tract</text>
+<text class="er-key" x="256" y="75"><tspan class="er-k">PK</tspan> geoid</text>
+<text class="er-key" x="256" y="93"><tspan class="er-k">FK</tspan> county_fips</text>
+</g>
+<g class="er-box"><rect x="246" y="164" width="180" height="70" rx="6"/><path class="er-head" d="M252,164 H420 A6,6 0 0 1 426,170 V190 H246 V170 A6,6 0 0 1 252,164 Z"/><text class="er-name" x="256" y="182">place</text>
+<text class="er-key" x="256" y="205"><tspan class="er-k">PK</tspan> place_id</text>
+<text class="er-key" x="256" y="223"><tspan class="er-k">FK</tspan> county_fips</text>
+</g>
+<g class="er-box"><rect x="16" y="294" width="180" height="70" rx="6"/><path class="er-head" d="M22,294 H190 A6,6 0 0 1 196,300 V320 H16 V300 A6,6 0 0 1 22,294 Z"/><text class="er-name" x="26" y="312">flood_map</text>
+<text class="er-key" x="26" y="335"><tspan class="er-k">PK</tspan> dfirm_id</text>
+<text class="er-key" x="26" y="353"><tspan class="er-k">FK</tspan> county_fips</text>
+</g>
+<g class="er-box"><rect x="16" y="424" width="180" height="52" rx="6"/><path class="er-head" d="M22,424 H190 A6,6 0 0 1 196,430 V450 H16 V430 A6,6 0 0 1 22,424 Z"/><text class="er-name" x="26" y="442">flood_zone_type</text>
+<text class="er-key" x="26" y="465"><tspan class="er-k">PK</tspan> fld_zone</text>
+</g>
+<g class="er-box"><rect x="246" y="294" width="180" height="70" rx="6"/><path class="er-head" d="M252,294 H420 A6,6 0 0 1 426,300 V320 H246 V300 A6,6 0 0 1 252,294 Z"/><text class="er-name" x="256" y="312">bfe_line</text>
+<text class="er-key" x="256" y="335"><tspan class="er-k">PK</tspan> bfe_ln_id</text>
+<text class="er-key" x="256" y="353"><tspan class="er-k">FK</tspan> dfirm_id</text>
+</g>
+<g class="er-box"><rect x="246" y="424" width="180" height="88" rx="6"/><path class="er-head" d="M252,424 H420 A6,6 0 0 1 426,430 V450 H246 V430 A6,6 0 0 1 252,424 Z"/><text class="er-name" x="256" y="442">flood_area</text>
+<text class="er-key" x="256" y="465"><tspan class="er-k">PK</tspan> fld_ar_id</text>
+<text class="er-key" x="256" y="483"><tspan class="er-k">FK</tspan> dfirm_id</text>
+<text class="er-key" x="256" y="501"><tspan class="er-k">FK</tspan> fld_zone</text>
+</g>
+<g class="er-box"><rect x="476" y="34" width="180" height="240" rx="6"/><path class="er-head" d="M482,34 H650 A6,6 0 0 1 656,40 V60 H476 V40 A6,6 0 0 1 482,34 Z"/><text class="er-name" x="486" y="52">parcel</text>
+<text class="er-key" x="486" y="75"><tspan class="er-k">PK</tspan> parcel_id</text>
+<text class="er-key" x="486" y="93"><tspan class="er-k">FK</tspan> county_fips</text>
+<text class="er-key" x="486" y="111"><tspan class="er-k">FK</tspan> tract_geoid</text>
+<text class="er-key" x="486" y="129"><tspan class="er-k">FK</tspan> nearest_bfe_ln_id</text>
+</g>
+<g class="er-box"><rect x="476" y="424" width="180" height="70" rx="6"/><path class="er-head" d="M482,424 H650 A6,6 0 0 1 656,430 V450 H476 V430 A6,6 0 0 1 482,424 Z"/><text class="er-name" x="486" y="442">parcel_flood</text>
+<text class="er-key" x="486" y="465"><tspan class="er-k">PK,FK</tspan> parcel_id</text>
+<text class="er-key" x="486" y="483"><tspan class="er-k">PK,FK</tspan> fld_ar_id</text>
+</g>
+<g class="er-box"><rect x="706" y="34" width="180" height="88" rx="6"/><path class="er-head" d="M712,34 H880 A6,6 0 0 1 886,40 V60 H706 V40 A6,6 0 0 1 712,34 Z"/><text class="er-name" x="716" y="52">parcel_value</text>
+<text class="er-key" x="716" y="75"><tspan class="er-k">PK,FK</tspan> parcel_id</text>
+<text class="er-key" x="716" y="93"><tspan class="er-k">PK</tspan> tax_year</text>
+<text class="er-key" x="716" y="111"><tspan class="er-k">FK</tspan> land_use_code</text>
+</g>
+<g class="er-box"><rect x="706" y="164" width="180" height="52" rx="6"/><path class="er-head" d="M712,164 H880 A6,6 0 0 1 886,170 V190 H706 V170 A6,6 0 0 1 712,164 Z"/><text class="er-name" x="716" y="182">parcel_risk</text>
+<text class="er-key" x="716" y="205"><tspan class="er-k">PK,FK</tspan> parcel_id</text>
+</g>
+<g class="er-box"><rect x="706" y="294" width="180" height="52" rx="6"/><path class="er-head" d="M712,294 H880 A6,6 0 0 1 886,300 V320 H706 V300 A6,6 0 0 1 712,294 Z"/><text class="er-name" x="716" y="312">parcel_terrain</text>
+<text class="er-key" x="716" y="335"><tspan class="er-k">PK,FK</tspan> parcel_id</text>
+</g>
+<g class="er-box"><rect x="936" y="34" width="180" height="52" rx="6"/><path class="er-head" d="M942,34 H1110 A6,6 0 0 1 1116,40 V60 H936 V40 A6,6 0 0 1 942,34 Z"/><text class="er-name" x="946" y="52">land_use</text>
+<text class="er-key" x="946" y="75"><tspan class="er-k">PK</tspan> land_use_code</text>
+</g>
+<text class="er-card" x="112" y="100">1</text>
+<text class="er-card" x="112" y="160">N</text>
+<text class="er-card" x="200" y="184">1</text>
+<text class="er-card" x="228" y="64">N</text>
+<text class="er-card" x="200" y="209">1</text>
+<text class="er-card" x="232" y="228">N</text>
+<text class="er-card" x="112" y="248">1</text>
+<text class="er-card" x="112" y="290">N</text>
+<text class="er-card" x="162" y="248">1</text>
+<text class="er-card" x="462" y="252">N</text>
+<text class="er-card" x="430" y="64">1</text>
+<text class="er-card" x="462" y="83">N</text>
+<text class="er-card" x="200" y="319">1</text>
+<text class="er-card" x="232" y="338">N</text>
+<text class="er-card" x="200" y="344">1</text>
+<text class="er-card" x="228" y="444">N</text>
+<text class="er-card" x="200" y="484">1</text>
+<text class="er-card" x="232" y="484">N</text>
+<text class="er-card" x="430" y="469">1</text>
+<text class="er-card" x="462" y="488">N</text>
+<text class="er-card" x="572" y="288">1</text>
+<text class="er-card" x="572" y="420">N</text>
+<text class="er-card" x="430" y="314">1</text>
+<text class="er-card" x="532" y="288">N</text>
+<text class="er-card" x="660" y="64">1</text>
+<text class="er-card" x="692" y="83">N</text>
+<text class="er-card" x="660" y="184">1</text>
+<text class="er-card" x="692" y="203">1</text>
+<text class="er-card" x="660" y="254">1</text>
+<text class="er-card" x="688" y="314">1</text>
+<text class="er-card" x="890" y="64">N</text>
+<text class="er-card" x="922" y="83">1</text>
+</svg>
+      </div>
+      <figcaption>PK = primary key, FK = foreign key. 1 and N show one-to-many links (1 and 1 = one-to-one). The colors group the tables: location, FEMA flood map and property. On a small screen, scroll the diagram sideways.</figcaption>
+    </figure>
+    <h2>Table columns (schema)</h2>
+    <p>Every column of the 14 tables with its type. SQLite types: <strong>TEXT</strong> is text (like VARCHAR), <strong>INTEGER</strong> is a whole number (like INT), <strong>REAL</strong> is a decimal number (like FLOAT). <strong>PK</strong> = primary key, <strong>FK</strong> = foreign key, <strong>NOT NULL</strong> = must have a value. Click a group to open it.</p>
+    <div class="schema">
+      <details><summary>Location tables <span class="muted">(state, county, census_tract, place)</span></summary><div class="schema-grid">
+        <table class="plain schema-t"><caption>state</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>state_fips</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>state_name</td><td>TEXT</td><td>NOT NULL, UNIQUE</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>county</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>county_fips</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>county_name</td><td>TEXT</td><td>NOT NULL</td></tr>
+          <tr><td>state_fips</td><td>TEXT</td><td>FK → state, NOT NULL</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>census_tract</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>geoid</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>county_fips</td><td>TEXT</td><td>FK → county, NOT NULL</td></tr>
+          <tr><td>tract_name</td><td>TEXT</td><td></td></tr>
+          <tr><td>land_area_sqm</td><td>REAL</td><td></td></tr>
+          <tr><td>water_area_sqm</td><td>REAL</td><td></td></tr>
+          <tr><td>center_lat, center_lon</td><td>REAL</td><td></td></tr>
+          <tr><td>geom_geojson</td><td>TEXT</td><td>map outline</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>place</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>place_id</td><td>INTEGER</td><td>PK</td></tr>
+          <tr><td>kind</td><td>TEXT</td><td>NOT NULL (street, city, zip, area)</td></tr>
+          <tr><td>name</td><td>TEXT</td><td>NOT NULL</td></tr>
+          <tr><td>city</td><td>TEXT</td><td></td></tr>
+          <tr><td>county_fips</td><td>TEXT</td><td>FK → county, NOT NULL</td></tr>
+          <tr><td>parcels</td><td>INTEGER</td><td>NOT NULL</td></tr>
+          <tr><td>high_risk, floodway</td><td>INTEGER</td><td></td></tr>
+          <tr><td>cls_high, cls_moderate, cls_low</td><td>INTEGER</td><td></td></tr>
+          <tr><td>avg_score</td><td>REAL</td><td></td></tr>
+          <tr><td>value_at_risk, total_value</td><td>REAL</td><td></td></tr>
+          <tr><td>lat, lon</td><td>REAL</td><td></td></tr>
+          <tr><td>min_lat, min_lon, max_lat, max_lon</td><td>REAL</td><td></td></tr>
+          <tr><td>feature</td><td>TEXT</td><td></td></tr>
+          <tr><td>radius_m</td><td>REAL</td><td></td></tr>
+        </tbody></table>
+      </div></details>
+      <details><summary>Property tables <span class="muted">(parcel, parcel_value, land_use, parcel_risk, parcel_terrain)</span></summary><div class="schema-grid">
+        <table class="plain schema-t"><caption>parcel</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>parcel_id</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>county_fips</td><td>TEXT</td><td>FK → county, NOT NULL</td></tr>
+          <tr><td>tract_geoid</td><td>TEXT</td><td>FK → census_tract</td></tr>
+          <tr><td>address</td><td>TEXT</td><td></td></tr>
+          <tr><td>street</td><td>TEXT</td><td></td></tr>
+          <tr><td>city</td><td>TEXT</td><td></td></tr>
+          <tr><td>zip</td><td>TEXT</td><td></td></tr>
+          <tr><td>acreage</td><td>REAL</td><td></td></tr>
+          <tr><td>year_improved</td><td>INTEGER</td><td></td></tr>
+          <tr><td>area_sqm</td><td>REAL</td><td></td></tr>
+          <tr><td>lat, lon</td><td>REAL</td><td></td></tr>
+          <tr><td>flood_depth_ft</td><td>REAL</td><td></td></tr>
+          <tr><td>dist_to_water_m</td><td>REAL</td><td></td></tr>
+          <tr><td>nearest_bfe_ln_id</td><td>TEXT</td><td>FK → bfe_line</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>parcel_value</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>parcel_id</td><td>TEXT</td><td>PK, FK → parcel, NOT NULL</td></tr>
+          <tr><td>tax_year</td><td>INTEGER</td><td>PK, NOT NULL</td></tr>
+          <tr><td>land_value</td><td>REAL</td><td></td></tr>
+          <tr><td>building_value</td><td>REAL</td><td></td></tr>
+          <tr><td>total_value</td><td>REAL</td><td></td></tr>
+          <tr><td>land_use_code</td><td>TEXT</td><td>FK → land_use</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>land_use</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>land_use_code</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>land_use_name</td><td>TEXT</td><td>NOT NULL</td></tr>
+          <tr><td>land_use_group</td><td>TEXT</td><td>NOT NULL</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>parcel_risk</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>parcel_id</td><td>TEXT</td><td>PK, FK → parcel</td></tr>
+          <tr><td>in_sfha</td><td>INTEGER</td><td>NOT NULL (0 or 1)</td></tr>
+          <tr><td>in_floodway</td><td>INTEGER</td><td>NOT NULL (0 or 1)</td></tr>
+          <tr><td>in_moderate</td><td>INTEGER</td><td>NOT NULL (0 or 1)</td></tr>
+          <tr><td>sfha_overlap_pct</td><td>REAL</td><td></td></tr>
+          <tr><td>n_zone_types</td><td>INTEGER</td><td></td></tr>
+          <tr><td>risk_score</td><td>REAL</td><td>0 to 100</td></tr>
+          <tr><td>risk_class</td><td>TEXT</td><td>High, Moderate or Low</td></tr>
+          <tr><td>ml_probability</td><td>REAL</td><td>0 to 1</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>parcel_terrain</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>parcel_id</td><td>TEXT</td><td>PK, FK → parcel</td></tr>
+          <tr><td>elev_m</td><td>REAL</td><td></td></tr>
+          <tr><td>hand_m</td><td>REAL</td><td></td></tr>
+          <tr><td>relief_m</td><td>REAL</td><td></td></tr>
+        </tbody></table>
+      </div></details>
+      <details><summary>Flood tables <span class="muted">(flood_map, flood_zone_type, flood_area, bfe_line, parcel_flood)</span></summary><div class="schema-grid">
+        <table class="plain schema-t"><caption>flood_map</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>dfirm_id</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>county_fips</td><td>TEXT</td><td>FK → county</td></tr>
+          <tr><td>version_id</td><td>TEXT</td><td></td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>flood_zone_type</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>fld_zone</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>description</td><td>TEXT</td><td>NOT NULL</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>flood_area</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>fld_ar_id</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>dfirm_id</td><td>TEXT</td><td>FK → flood_map, NOT NULL</td></tr>
+          <tr><td>fld_zone</td><td>TEXT</td><td>FK → flood_zone_type, NOT NULL</td></tr>
+          <tr><td>zone_subty</td><td>TEXT</td><td></td></tr>
+          <tr><td>sfha_tf</td><td>TEXT</td><td>T or F</td></tr>
+          <tr><td>static_bfe</td><td>REAL</td><td></td></tr>
+          <tr><td>depth</td><td>REAL</td><td></td></tr>
+          <tr><td>len_unit</td><td>TEXT</td><td></td></tr>
+          <tr><td>area_sqm</td><td>REAL</td><td></td></tr>
+          <tr><td>geom_geojson</td><td>TEXT</td><td>map outline</td></tr>
+          <tr><td>min_lon, min_lat, max_lon, max_lat</td><td>REAL</td><td>map box</td></tr>
+          <tr><td>is_floodway</td><td>INTEGER</td><td>computed</td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>bfe_line</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>bfe_ln_id</td><td>TEXT</td><td>PK</td></tr>
+          <tr><td>dfirm_id</td><td>TEXT</td><td>FK → flood_map, NOT NULL</td></tr>
+          <tr><td>elev</td><td>REAL</td><td></td></tr>
+        </tbody></table>
+        <table class="plain schema-t"><caption>parcel_flood</caption><thead><tr><th>Column</th><th>Type</th><th>Rules</th></tr></thead><tbody>
+          <tr><td>parcel_id</td><td>TEXT</td><td>PK, FK → parcel, NOT NULL</td></tr>
+          <tr><td>fld_ar_id</td><td>TEXT</td><td>PK, FK → flood_area, NOT NULL</td></tr>
+          <tr><td>overlap_sqm</td><td>REAL</td><td></td></tr>
+          <tr><td>overlap_percent</td><td>REAL</td><td>0 to 100</td></tr>
+        </tbody></table>
+      </div></details>
+    </div>
+    <h2>How the place and parcel_terrain tables are used</h2>
+    <ul>
+      <li><strong>place</strong> powers the search box on <a href="#check">Check a place</a>. It has one row for each street, town, ZIP code and named landmark, with its properties already counted (how many, how many in the high-risk area, value at risk). When you type “Diamond Head”, the website finds that row and shows its totals at once, instead of adding up thousands of properties. Question Q21 on <a href="#questions">Ask the data</a> runs the same kind of lookup in SQL.</li>
+      <li><strong>parcel_terrain</strong> holds each property’s ground height, its height above the nearest stream, and whether it sits lower than the land around it. These are three of the inputs of the prediction model, because low ground near a stream floods more often. Question Q22 compares these heights inside and outside FEMA’s high-risk area.</li>
+    </ul>
+    <h2>How the risk level is worked out</h2>
+    <p>Each property gets points from the most serious FEMA flood area it touches, scaled by how much of the property lies inside it. 70 points or more is <strong>High</strong>, 35 to 69 is <strong>Moderate</strong>, below 35 is <strong>Low</strong>.</p>
+    <table class="plain">
+      <thead><tr><th>FEMA flood area the property touches</th><th>Points</th></tr></thead>
+      <tbody>
+        <tr><td>Floodway (the channel that carries floodwater)</td><td>100</td></tr>
+        <tr><td>Coastal high-risk area with waves (zones V, VE)</td><td>95</td></tr>
+        <tr><td>Other high-risk area, 1% chance each year (zones A, AE, AH, AO)</td><td>80</td></tr>
+        <tr><td>Moderate risk, 0.2% chance each year, or behind a levee</td><td>40</td></tr>
+        <tr><td>Zone D (risk not studied)</td><td>25</td></tr>
+        <tr><td>No mapped flood area</td><td>5</td></tr>
+      </tbody>
+    </table>
+    <p>A property is counted as <strong>in the high-risk area</strong> when at least <span id="about-sfha">10</span>% of it lies in FEMA's Special Flood Hazard Area.</p>
+    <h2>The model estimate</h2>
+    <p id="about-model">A machine learning model (gradient boosting) estimates the chance that a property is in the high-risk area using only its location, size, value, type, distance to the nearest stream and ground height, without looking at the FEMA map. It helps spot places that look risky but are not mapped as high-risk.</p>
+    <div id="model-explain" class="model-explain" hidden></div>
+    <h2>Limits</h2>
+    <p>This is a class project, not an official flood determination. FEMA maps can be out of date, and flooding can happen outside mapped areas, for example from heavy rain. For insurance or buying decisions, check the official FEMA Flood Map Service Center.</p>
+    <p class="muted">CSCI 5710 Databases, Saint Louis University, Fall 2026. Group 4: Nahian Tasnim and Ange Mukundente.</p>
+  </section>
+</main>
+
+<footer class="foot">Based on FEMA flood maps and county records. Not an official flood determination.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>
