@@ -59,14 +59,14 @@ The repository has **8 branches**:
 
 | Branch | Contents |
 |---|---|
-| **`main`** | **The complete, fully working project. Use this branch.** |
-| `sql` | Schema and queries |
-| `data` | Data files |
-| `data-pipeline` | Database build scripts |
-| `model` | Prediction model |
-| `website` | Flask server and web page |
-| `notebook` | Colab notebook |
-| `docs` | README and diagrams |
+| **main** | **The complete, fully working project. Use this branch to reproduce the website.** |
+| sql | Schema and queries |
+| data | Data files |
+| data-pipeline | Database build scripts |
+| model | Prediction model |
+| website | Flask server and web page |
+| notebook | Colab notebook |
+| docs | README and diagrams |
 
 Structure of `main`:
 
@@ -128,7 +128,7 @@ Structure of `main`:
    (Cell 6 also shows a link, but browser protections often block it.)
 6. Run cell **8** only when you are done.
 
-> Do not use **Runtime → Run all**: it also runs cell 8, which stops the website right after it starts.
+Do not use **Runtime → Run all**: it also runs cell 8, which stops the website right after it starts.
 
 The first run builds the database. Harris County alone takes about 20–40 minutes, and all three counties take
 longer. The database is saved to Drive, so later runs start the website in about a minute.
