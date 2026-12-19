@@ -1,10 +1,5 @@
 # A Database for Climatic and Geographic Risk
 
-**Group 4:** Nahian Tasnim, Ange Mukundente · **Instructor:** Ryan Johnson  
-CSCI 5710 Databases · Saint Louis University · Fall 2026
-
-## Overview
-
 A relational database that scores the flood risk of **1,735,052 properties** in three U.S. counties:
 Harris County (Texas), Ashe County (North Carolina) and Honolulu County (Hawaii). It combines FEMA flood
 maps, county property records and U.S. Census tracts in one SQLite database. **Flood Risk Lookup** is
@@ -22,6 +17,10 @@ our website for searching it.
   - filter properties and download them as CSV
   - view county overviews
   - run the 22 questions with no code
+
+## Demo
+
+▶️ **[Watch the demo video](docs/demo.mp4)**
 
 ## Scope
 
@@ -106,7 +105,7 @@ Structure of `main`:
 
 ## How to reproduce
 
-### Option 1: Google Colab
+### Option 1: Google Colab (Recommended)
 
 1. On this repository's page, make sure the branch is **`main`**. Then click **Code → Download ZIP** and unzip it.
 2. Upload the `flood_risk_app` and `flood_project` folders to your Google Drive, in `MyDrive/CSCI5710/`.
@@ -239,6 +238,7 @@ random guess (0.109).
 
 ## Team
 
+- **Ryan Johnson** Instructor
 - **Nahian Tasnim:** Honolulu County
 - **Ange Mukundente:** Ashe County
 - **Both:** Harris County, database and model design, and queries
